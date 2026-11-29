@@ -1,0 +1,8 @@
+LIBRARY openh264
+EXPORTS
+WelsCreateDecoder
+WelsCreateSVCEncoder
+WelsDestroyDecoder
+WelsDestroySVCEncoder
+WelsGetCodecVersion
+WelsGetCodecVersionEx

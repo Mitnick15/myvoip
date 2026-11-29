@@ -1,0 +1,11 @@
+#pragma once
+
+#define PJMEDIA_HAS_VIDEO 1
+#define PJMEDIA_VIDEO_DEV_HAS_DSHOW 1
+#define PJMEDIA_VIDEO_DEV_HAS_SDL 1
+#define PJMEDIA_HAS_LIBYUV 1
+#define PJMEDIA_HAS_OPENH264_CODEC 1
+
+/* MyVoip supplies these import libraries in myvoip.pro. */
+#define PJMEDIA_AUTO_LINK_SDL_LIBS 0
+#define PJMEDIA_AUTO_LINK_OPENH264_LIBS 0
