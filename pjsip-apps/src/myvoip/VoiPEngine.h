@@ -3,6 +3,7 @@
 #include <atomic>
 #include <QObject>
 #include <QString>
+#include <QVector>
 
 #include <pjsua-lib/pjsua.h>
 
@@ -19,6 +20,19 @@ class VoiPEngine : public QObject
 {
     Q_OBJECT
 public:
+    struct MediaStats {
+        bool video = false;
+        bool sending = false;
+        bool receiving = false;
+        qint64 startedMs = 0;
+        quint32 sentBytes = 0;
+        quint32 receivedBytes = 0;
+        quint32 receivedPackets = 0;
+        quint32 lostPackets = 0;
+        int jitterUs = -1;
+        int rttUs = -1;
+    };
+
     explicit VoiPEngine(QObject *parent = nullptr);
     ~VoiPEngine() override;
 
@@ -38,6 +52,7 @@ public:
     QString localSipAddress() const;
 
     void syncAudio(int callId, bool muted);
+    QVector<MediaStats> mediaStats(int callId) const;
     bool canSendVideo();
 
     bool startPreview(int w, int h, int fps, quintptr *hwnd, QString *err);

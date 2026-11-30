@@ -37,7 +37,8 @@ HEADERS += \
     CallHistory.h \
     RingTone.h \
     VideoHost.h \
-    IncomingCallDialog.h
+    IncomingCallDialog.h \
+    NetworkStatusDialog.h
 
 SOURCES += \
     main.cpp \
@@ -46,6 +47,7 @@ SOURCES += \
     CallHistory.cpp \
     RingTone.cpp \
     VideoHost.cpp \
-    IncomingCallDialog.cpp
+    IncomingCallDialog.cpp \
+    NetworkStatusDialog.cpp
 
 RESOURCES += app.qrc
