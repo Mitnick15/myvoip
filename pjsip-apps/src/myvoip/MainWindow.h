@@ -17,6 +17,7 @@ class QTableWidget;
 class QTimer;
 
 class IncomingCallDialog;
+class NetworkStatusDialog;
 class VoiPEngine;
 class VideoHost;
 
@@ -79,6 +80,7 @@ private:
     };
 
     VoiPEngine *m_engine = nullptr;
+    NetworkStatusDialog *m_networkStatus = nullptr;
 
     QLineEdit   *m_server  = nullptr;
     QLineEdit   *m_user    = nullptr;
@@ -104,6 +106,7 @@ private:
     QPushButton *m_hangBtn  = nullptr;
     QPushButton *m_muteBtn  = nullptr;
     QPushButton *m_fullBtn  = nullptr;
+    QPushButton *m_networkBtn = nullptr;
     QComboBox   *m_resCombo = nullptr;
     QLabel      *m_durLabel = nullptr;
     QLabel      *m_state    = nullptr;

@@ -2,6 +2,7 @@
 
 #include "CallHistory.h"
 #include "IncomingCallDialog.h"
+#include "NetworkStatusDialog.h"
 #include "RingTone.h"
 #include "VideoHost.h"
 #include "VoiPEngine.h"
@@ -38,6 +39,7 @@ MainWindow::MainWindow(QWidget *parent)
     move(40, 30);
 
     m_engine = new VoiPEngine(this);
+    m_networkStatus = new NetworkStatusDialog(this);
 
     auto *central = new QWidget(this);
     central->setObjectName(QString::fromUtf8(u8"Central"));
@@ -65,6 +67,12 @@ MainWindow::MainWindow(QWidget *parent)
     m_state = new QLabel(QString::fromUtf8(u8"\u5C31\u7EEA"), this);
     m_state->setTextFormat(Qt::PlainText);
     statusBar()->addWidget(m_state, 1);
+    m_networkBtn = new QPushButton(tr("网络状况"), this);
+    statusBar()->addPermanentWidget(m_networkBtn);
+    connect(m_networkBtn, &QPushButton::clicked, this, [this]() {
+        m_networkStatus->show();
+        m_networkStatus->raise();
+    });
     m_localAddress = new QLabel(this);
     m_localAddress->setTextFormat(Qt::PlainText);
     m_localAddress->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -580,6 +588,8 @@ void MainWindow::onCallState(int callId, int state, int status)
     if (state == PJSIP_INV_STATE_CONFIRMED && !call->answered) {
         call->answered = true;
         call->answeredAt = QDateTime::currentDateTime();
+        updateCallControls();
+        m_networkStatus->begin(call->video);
         m_timer->start();
         setStatus(call->video ? tr("已接通，正在等待远端视频") : tr("语音通话中"));
         onMediaActive(callId);
@@ -636,6 +646,7 @@ void MainWindow::onCallEnded(int callId, const QString &remote, int lastStatus)
 
     m_remote->detach();
     m_timer->stop();
+    m_networkStatus->end();
     m_durLabel->setText(QStringLiteral("00:00"));
     updateCallControls();
 
@@ -695,6 +706,8 @@ void MainWindow::onTick()
             m_durLabel->setText(QString::fromUtf8(u8"%1:%2")
                                     .arg(secs / 60, 2, 10, QLatin1Char('0'))
                                     .arg(secs % 60, 2, 10, QLatin1Char('0')));
+            if (!it->ending)
+                m_networkStatus->updateStats(m_engine->mediaStats(it.key()));
             break;
         }
     }
@@ -767,6 +780,7 @@ void MainWindow::updateCallControls()
     m_hangBtn->setEnabled(busy && !ending);
     m_regBtn->setEnabled(!busy);
     m_muteBtn->setEnabled(busy && !ending);
+    m_networkBtn->setEnabled(busy && !ending && m_calls.constBegin()->answered);
     m_resCombo->setEnabled(ready && !busy);
     if (!busy)
         m_muteBtn->setChecked(false);
@@ -855,6 +869,8 @@ void MainWindow::keyPressEvent(QKeyEvent *e)
 void MainWindow::closeEvent(QCloseEvent *e)
 {
     dismissIncoming();
+    m_timer->stop();
+    m_networkStatus->end();
     m_local->detach();
     m_remote->detach();
     m_engine->stop();

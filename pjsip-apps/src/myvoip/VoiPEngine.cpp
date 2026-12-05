@@ -280,6 +280,41 @@ void VoiPEngine::syncAudio(int callId, bool muted)
     }
 }
 
+QVector<VoiPEngine::MediaStats> VoiPEngine::mediaStats(int callId) const
+{
+    QVector<MediaStats> result;
+    pjsua_call_info info;
+    if (!m_running || callId < 0 ||
+        pjsua_call_get_info(callId, &info) != PJ_SUCCESS)
+        return result;
+
+    for (unsigned i = 0; i < info.media_cnt; ++i) {
+        const auto &media = info.media[i];
+        if (media.status != PJSUA_CALL_MEDIA_ACTIVE ||
+            (media.type != PJMEDIA_TYPE_AUDIO && media.type != PJMEDIA_TYPE_VIDEO))
+            continue;
+
+        pjsua_stream_stat stats;
+        if (pjsua_call_get_stream_stat(callId, media.index, &stats) != PJ_SUCCESS)
+            continue;
+
+        const auto &rtcp = stats.rtcp;
+        MediaStats sample;
+        sample.video = media.type == PJMEDIA_TYPE_VIDEO;
+        sample.sending = (media.dir & PJMEDIA_DIR_ENCODING) != 0;
+        sample.receiving = (media.dir & PJMEDIA_DIR_DECODING) != 0;
+        sample.startedMs = qint64(rtcp.start.sec) * 1000 + rtcp.start.msec;
+        sample.sentBytes = rtcp.tx.bytes;
+        sample.receivedBytes = rtcp.rx.bytes;
+        sample.receivedPackets = rtcp.rx.pkt;
+        sample.lostPackets = rtcp.rx.loss;
+        sample.jitterUs = rtcp.rx.jitter.n > 0 ? rtcp.rx.jitter.last : -1;
+        sample.rttUs = rtcp.rtt.n > 0 ? rtcp.rtt.last : -1;
+        result.append(sample);
+    }
+    return result;
+}
+
 bool VoiPEngine::canSendVideo()
 {
     return m_previewWid != PJSUA_INVALID_ID && hasVideoCodec();
