@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <QObject>
+#include <QSize>
 #include <QString>
 #include <QVector>
 
@@ -57,8 +58,8 @@ public:
 
     bool startPreview(int w, int h, int fps, quintptr *hwnd, QString *err);
     void stopPreview();
-    bool remoteVideoHwnd(int callId, quintptr *hwnd, QString *err);
-    quintptr previewHwnd();
+    bool remoteVideoHwnd(int callId, quintptr *hwnd, QString *err, QSize *frameSize = nullptr);
+    quintptr previewHwnd(QSize *frameSize = nullptr);
 
     bool applyStreamSize(int w, int h, QString *err);
     bool hasVideoCodec();

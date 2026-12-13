@@ -19,7 +19,7 @@ PJSIP is a free and open source multimedia communication library written in C wi
 
 MyVoip 是基于 PJSIP 和 Qt 的 Windows 软电话，支持局域网直连、SIP 注册、语音呼叫和视频呼叫。安装依赖、构建 Win32 版本和双机试打的步骤见 [MyVoip 项目说明](pjsip-apps/src/myvoip/README.md)。
 
-课程版以 [PJSIP 项目快照](https://github.com/ydhant/pjproject-master/tree/863318ba14de3dd9a702788532cb18a09d62340c) 为起点，保留了原项目的许可证文件。
+官方上游是 [PJSIP 的 pjproject 仓库](https://github.com/pjsip/pjproject)。本组通过[组员 ydhant 的课程协作仓库](https://github.com/ydhant/pjproject-master)取得起始源码，在 `pjsip-apps/src/myvoip` 开发客户端。源码保留了上游的许可证文件。
 
 ## Getting PJSIP
 

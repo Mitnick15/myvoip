@@ -12,7 +12,7 @@ class VideoHost : public QWidget
 public:
     explicit VideoHost(QWidget *parent = nullptr);
 
-    void attach(quintptr childHwnd);
+    void attach(quintptr childHwnd, const QSize &frameSize);
     void detach();
     quintptr childHwnd() const { return m_child; }
 
@@ -24,4 +24,6 @@ private:
     void layoutChild();
 
     quintptr m_child = 0;
+    qintptr m_originalStyle = 0;
+    QSize m_frameSize;
 };

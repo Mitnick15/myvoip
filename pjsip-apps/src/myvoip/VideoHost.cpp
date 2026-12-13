@@ -19,21 +19,29 @@ VideoHost::VideoHost(QWidget *parent)
     setMinimumSize(160, 120);
 }
 
-void VideoHost::attach(quintptr childHwnd)
+void VideoHost::attach(quintptr childHwnd, const QSize &frameSize)
 {
-    if (!childHwnd)
+    HWND child = reinterpret_cast<HWND>(childHwnd);
+    if (!IsWindow(child))
         return;
 
-    HWND child = reinterpret_cast<HWND>(childHwnd);
-    HWND host = reinterpret_cast<HWND>(winId());
+    if (m_child != childHwnd) {
+        detach();
+        HWND host = reinterpret_cast<HWND>(winId());
+        m_child = childHwnd;
+        m_originalStyle = GetWindowLongPtr(child, GWL_STYLE);
+        SetWindowLongPtr(child, GWL_STYLE,
+                         (m_originalStyle & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD);
+        SetParent(child, host);
+        SetWindowPos(child, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        ShowWindow(child, SW_SHOWNA);
+        update();
+    }
 
-    m_child = childHwnd;
-    SetParent(child, host);
-    SetWindowLongPtr(child, GWL_STYLE,
-                     GetWindowLongPtr(child, GWL_STYLE) | WS_CHILD | WS_VISIBLE);
-    ShowWindow(child, SW_SHOW);
+    if (!frameSize.isEmpty())
+        m_frameSize = frameSize;
     layoutChild();
-    raise();
 }
 
 void VideoHost::detach()
@@ -42,15 +50,20 @@ void VideoHost::detach()
         return;
 
     HWND child = reinterpret_cast<HWND>(m_child);
-    ShowWindow(child, SW_HIDE);
-    SetParent(child, nullptr);
+    if (GetParent(child) == reinterpret_cast<HWND>(winId())) {
+        ShowWindow(child, SW_HIDE);
+        SetParent(child, nullptr);
+        SetWindowLongPtr(child, GWL_STYLE, m_originalStyle & ~WS_VISIBLE);
+    }
     m_child = 0;
+    m_frameSize = QSize();
+    update();
 }
 
 void VideoHost::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
-    p.fillRect(rect(), QColor("#eaeef2"));
+    p.fillRect(rect(), m_child ? QColor("#171c23") : QColor("#eaeef2"));
 }
 
 void VideoHost::resizeEvent(QResizeEvent *e)
@@ -65,5 +78,21 @@ void VideoHost::layoutChild()
         return;
 
     HWND child = reinterpret_cast<HWND>(m_child);
-    MoveWindow(child, 0, 0, width(), height(), TRUE);
+    HWND host = reinterpret_cast<HWND>(winId());
+    RECT bounds;
+    RECT current;
+    if (GetParent(child) != host || !GetClientRect(host, &bounds) || !GetWindowRect(child, &current))
+        return;
+
+    const QSize available(bounds.right - bounds.left, bounds.bottom - bounds.top);
+    if (available.isEmpty())
+        return;
+    const QSize aspect = m_frameSize.isEmpty() ? QSize(4, 3) : m_frameSize;
+    const QSize fitted = aspect.scaled(available, Qt::KeepAspectRatio);
+    const int left = (available.width() - fitted.width()) / 2;
+    const int top = (available.height() - fitted.height()) / 2;
+    MapWindowPoints(nullptr, host, reinterpret_cast<POINT *>(&current), 2);
+    if (current.left != left || current.top != top ||
+        current.right - current.left != fitted.width() || current.bottom - current.top != fitted.height())
+        MoveWindow(child, left, top, fitted.width(), fitted.height(), TRUE);
 }

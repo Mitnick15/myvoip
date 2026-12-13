@@ -358,15 +358,35 @@ bool VoiPEngine::startPreview(int w, int h, int fps, quintptr *hwnd, QString *er
     return true;
 }
 
-quintptr VoiPEngine::previewHwnd()
+static QSize videoFrameSize(const pjsua_vid_win_info &window)
+{
+    // The bridge reports the media format independently of the resized HWND.
+    pjsua_vid_conf_port_info port;
+    if (!window.is_native && window.slot_id != PJSUA_INVALID_ID &&
+        pjsua_vid_conf_get_port_info(window.slot_id, &port) == PJ_SUCCESS &&
+        port.format.type == PJMEDIA_TYPE_VIDEO && port.format.detail_type == PJMEDIA_FORMAT_DETAIL_VIDEO)
+    {
+        const auto &size = port.format.det.vid.size;
+        return QSize(int(size.w), int(size.h));
+    }
+    return {};
+}
+
+quintptr VoiPEngine::previewHwnd(QSize *frameSize)
 {
     if (m_previewWid == PJSUA_INVALID_ID)
         return 0;
 
     pjsua_vid_win_info wi;
     pj_bzero(&wi, sizeof(wi));
-    if (pjsua_vid_win_get_info((pjsua_vid_win_id)m_previewWid, &wi) == PJ_SUCCESS)
+    if (pjsua_vid_win_get_info((pjsua_vid_win_id)m_previewWid, &wi) == PJ_SUCCESS) {
         m_previewHwnd = (quintptr)wi.hwnd.info.win.hwnd;
+        if (frameSize) {
+            *frameSize = videoFrameSize(wi);
+            if (frameSize->isEmpty() && !wi.is_native)
+                *frameSize = QSize(int(wi.size.w), int(wi.size.h));
+        }
+    }
     return m_previewHwnd;
 }
 
@@ -379,7 +399,7 @@ void VoiPEngine::stopPreview()
     }
 }
 
-bool VoiPEngine::remoteVideoHwnd(int callId, quintptr *hwnd, QString *err)
+bool VoiPEngine::remoteVideoHwnd(int callId, quintptr *hwnd, QString *err, QSize *frameSize)
 {
     if (hwnd) *hwnd = 0;
 
@@ -409,8 +429,11 @@ bool VoiPEngine::remoteVideoHwnd(int callId, quintptr *hwnd, QString *err)
         if (!wi.hwnd.info.win.hwnd)
             continue;
 
-        pjsua_vid_win_set_show(wid, PJ_TRUE);
+        if (!wi.show)
+            pjsua_vid_win_set_show(wid, PJ_TRUE);
         if (hwnd) *hwnd = (quintptr)wi.hwnd.info.win.hwnd;
+        if (frameSize)
+            *frameSize = videoFrameSize(wi);
         return true;
     }
 

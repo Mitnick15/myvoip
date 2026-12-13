@@ -260,19 +260,44 @@ QWidget *MainWindow::buildVideoArea()
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(10);
 
-    m_remote = new VideoHost(w);
-    m_remote->setStyleSheet(QString::fromUtf8(u8"border:1px solid #d0d7de; border-radius:8px;"));
-    v->addWidget(m_remote, 1);
+    enum Layout { RemoteFirst, LocalFirst, SideBySide };
+    auto *chooser = new QComboBox(w);
+    chooser->addItems({tr("对方为主"), tr("自己为主"), tr("并排")});
+    auto *label = new QLabel(tr("画面布局"), w);
+    label->setBuddy(chooser);
+    auto *controls = new QHBoxLayout;
+    controls->addStretch();
+    controls->addWidget(label);
+    controls->addWidget(chooser);
+    v->addLayout(controls);
 
-    auto *row = new QHBoxLayout;
-    row->setSpacing(0);
-    row->addStretch(1);
-    m_local = new VideoHost(w);
-    m_local->setFixedSize(180, 135);
-    m_local->setStyleSheet(QString::fromUtf8(u8"border:1px solid #d0d7de; border-radius:8px;"));
-    m_local->setToolTip(QString::fromUtf8(u8"\u672C\u5730\u9884\u89C8"));
-    row->addWidget(m_local, 0, Qt::AlignBottom);
-    v->addLayout(row);
+    const auto makePane = [w](const QString &title, VideoHost *&host) {
+        auto *pane = new QWidget(w);
+        auto *column = new QVBoxLayout(pane);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(6);
+        auto *caption = new QLabel(title, pane);
+        column->addWidget(caption, 0, Qt::AlignHCenter);
+        host = new VideoHost(pane);
+        column->addWidget(host, 1);
+        return pane;
+    };
+    auto *remotePane = makePane(tr("对方画面"), m_remote);
+    auto *localPane = makePane(tr("我的画面"), m_local);
+    auto *panes = new QHBoxLayout;
+    panes->setSpacing(10);
+    v->addLayout(panes, 1);
+
+    const auto arrange = [panes, localPane, remotePane](int mode) {
+        panes->removeWidget(remotePane);
+        panes->removeWidget(localPane);
+        QWidget *first = mode == LocalFirst ? localPane : remotePane;
+        QWidget *second = mode == LocalFirst ? remotePane : localPane;
+        panes->addWidget(first, mode == SideBySide ? 1 : 2);
+        panes->addWidget(second, 1);
+    };
+    connect(chooser, QOverload<int>::of(&QComboBox::currentIndexChanged), this, arrange);
+    arrange(RemoteFirst);
 
     return w;
 }
@@ -385,9 +410,10 @@ void MainWindow::bootEngine()
 
 void MainWindow::attachPreviewWithRetry(int retry)
 {
-    const quintptr hwnd = m_engine->previewHwnd();
+    QSize frameSize;
+    const quintptr hwnd = m_engine->previewHwnd(&frameSize);
     if (hwnd) {
-        m_local->attach(hwnd);
+        m_local->attach(hwnd, frameSize);
         return;
     }
     if (retry < 10) {
@@ -617,8 +643,9 @@ void MainWindow::attachRemoteVideo(int callId, quint64 token, int retry)
         return;
 
     quintptr hwnd = 0;
-    if (m_engine->remoteVideoHwnd(callId, &hwnd, nullptr) && hwnd) {
-        m_remote->attach(hwnd);
+    QSize frameSize;
+    if (m_engine->remoteVideoHwnd(callId, &hwnd, nullptr, &frameSize) && hwnd) {
+        m_remote->attach(hwnd, frameSize);
         m_state->setText(tr("视频通话中"));
         return;
     }
@@ -706,8 +733,15 @@ void MainWindow::onTick()
             m_durLabel->setText(QString::fromUtf8(u8"%1:%2")
                                     .arg(secs / 60, 2, 10, QLatin1Char('0'))
                                     .arg(secs % 60, 2, 10, QLatin1Char('0')));
-            if (!it->ending)
+            if (!it->ending) {
                 m_networkStatus->updateStats(m_engine->mediaStats(it.key()));
+                if (it->video && m_remote->childHwnd()) {
+                    quintptr hwnd = 0;
+                    QSize frameSize;
+                    if (m_engine->remoteVideoHwnd(it.key(), &hwnd, nullptr, &frameSize))
+                        m_remote->attach(hwnd, frameSize);
+                }
+            }
             break;
         }
     }
